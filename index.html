@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a73e8">
+<title>BD Field Collector</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--primary:#1a73e8;--bg:#f0f2f5;--card:#fff;--text:#1f1f1f;--sub:#5f6368;--border:#dadce0;--ok:#34a853;--warn:#fbbc04;--err:#ea4335;--shadow:0 1px 3px rgba(0,0,0,.1);--radius:12px;--nav-h:56px}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1a2e;--card:#27293d;--text:#e8eaed;--sub:#9aa0a6;--border:#3c4043;--shadow:0 1px 3px rgba(0,0,0,.4)}}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+#app{max-width:600px;margin:0 auto;min-height:100vh;padding-bottom:calc(var(--nav-h) + 20px)}
+header{background:var(--primary);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:17px;font-weight:600}
+header h1 small{display:block;font-size:11px;font-weight:400;opacity:.8}
+.sync-badge{font-size:11px;padding:3px 8px;border-radius:10px;background:rgba(255,255,255,.2)}
+.sync-badge.synced{background:rgba(52,168,83,.3)}
+.sync-badge.pending{background:rgba(251,188,4,.3)}
+.tab{display:none;padding:16px}
+.tab.active{display:block}
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px;font-weight:500}
+.form-label .pt{display:block;font-size:11px;opacity:.7;font-weight:400}
+.form-label .req{color:var(--err)}
+.form-input,.form-select,.form-textarea{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;font-size:16px;background:var(--card);color:var(--text);transition:border .2s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{outline:none;border-color:var(--primary)}
+.form-textarea{min-height:80px;resize:vertical}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M3 4.5L6 8l3-3.5' stroke='%235f6368' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.gps-box{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:16px}
+.gps-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.gps-row:last-child{margin-bottom:0}
+.gps-label{font-size:11px;color:var(--sub);min-width:70px}
+.gps-value{font-size:13px;color:var(--text);font-family:monospace;flex:1}
+.gps-edit-input{width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:4px;font-size:13px;font-family:monospace;background:var(--bg);color:var(--text)}
+.gps-edit-input:focus{outline:none;border-color:var(--primary)}
+.gps-status{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:4px 8px;border-radius:6px;margin-bottom:8px}
+.gps-status.loading{background:rgba(26,115,232,.1);color:var(--primary)}
+.gps-status.success{background:rgba(52,168,83,.1);color:var(--ok)}
+.gps-status.error{background:rgba(234,67,53,.1);color:var(--err)}
+.gps-status.manual{background:rgba(251,188,4,.1);color:var(--warn)}
+.spinner{width:14px;height:14px;border:2px solid var(--primary);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gps-btn-row{display:flex;gap:8px;margin-top:8px}
+.gps-btn-row .btn{flex:1}
+.photo-section{margin-bottom:16px}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.photo-item{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--border)}
+.photo-item img{width:100%;height:100%;object-fit:cover}
+.photo-del{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1}
+.photo-add{aspect-ratio:1;border:2px dashed var(--border);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--sub);background:var(--card);transition:border .2s}
+.photo-add:active{border-color:var(--primary);color:var(--primary)}
+.photo-add svg{width:28px;height:28px;margin-bottom:4px}
+.photo-count{font-size:11px;color:var(--sub)}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:var(--radius);font-size:16px;font-weight:600;cursor:pointer;transition:opacity .2s}
+.btn:active{opacity:.8}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-danger{background:transparent;border:1px solid var(--err);color:var(--err)}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+.stats-row{display:flex;gap:8px;margin-bottom:16px}
+.stat-card{flex:1;background:var(--card);border-radius:var(--radius);padding:12px;text-align:center;box-shadow:var(--shadow)}
+.stat-num{font-size:24px;font-weight:700;color:var(--primary)}
+.stat-label{font-size:10px;color:var(--sub);margin-top:2px}
+.stat-label .pt{display:block;font-size:9px;opacity:.6}
+.search-box{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:15px;background:var(--card);color:var(--text);margin-bottom:12px}
+.search-box:focus{outline:none;border-color:var(--primary)}
+.record-card{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer;transition:transform .1s}
+.record-card:active{transform:scale(.98)}
+.record-top{display:flex;gap:12px}
+.record-photo{width:64px;height:64px;border-radius:8px;object-fit:cover;background:var(--border);flex-shrink:0}
+.record-no-photo{width:64px;height:64px;border-radius:8px;background:var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--sub);font-size:10px;text-align:center}
+.record-info{flex:1;min-width:0}
+.record-name{font-size:15px;font-weight:600;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.record-meta{font-size:12px;color:var(--sub);line-height:1.4}
+.record-bottom{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.record-type{font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(26,115,232,.1);color:var(--primary)}
+.record-sync{font-size:11px;display:flex;align-items:center;gap:3px}
+.record-sync.synced{color:var(--ok)}
+.record-sync.pending{color:var(--warn)}
+.empty-state{text-align:center;padding:60px 20px;color:var(--sub)}
+.empty-state svg{width:48px;height:48px;margin-bottom:12px;opacity:.3}
+#map{height:calc(100vh - 220px);border-radius:var(--radius);margin-bottom:12px}
+.map-offline{text-align:center;padding:40px 20px;color:var(--sub)}
+.setting-group{background:var(--card);border-radius:var(--radius);overflow:hidden;margin-bottom:16px;box-shadow:var(--shadow)}
+.setting-item{padding:14px 16px;border-bottom:1px solid var(--border)}
+.setting-item:last-child{border-bottom:none}
+.setting-label{font-size:14px;font-weight:500;margin-bottom:4px}
+.setting-label .pt{display:block;font-size:11px;opacity:.7;font-weight:400}
+.setting-desc{font-size:12px;color:var(--sub);margin-bottom:6px}
+.setting-desc .pt{display:block;font-size:11px;opacity:.7}
+.setting-input{width:100%;padding:10px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--bg);color:var(--text)}
+.setting-input:focus{outline:none;border-color:var(--primary)}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:600px;background:var(--card);border-top:1px solid var(--border);display:flex;height:var(--nav-h);z-index:100}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--sub);cursor:pointer;transition:color .2s}
+.nav-item.active{color:var(--primary)}
+.nav-item svg{width:22px;height:22px}
+.nav-item span{font-size:9px}
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:1000;padding:10px 20px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+#toast.success{background:var(--ok);color:#fff}
+#toast.error{background:var(--err);color:#fff}
+#toast.info{background:var(--primary);color:#fff}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border-radius:var(--radius);max-width:500px;width:100%;max-height:90vh;overflow-y:auto}
+.modal-img{width:100%;height:240px;object-fit:cover;border-radius:var(--radius) var(--radius) 0 0;background:var(--border)}
+.modal-body{padding:16px}
+.modal-title{font-size:18px;font-weight:600;margin-bottom:8px}
+.modal-field{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.modal-field:last-child{border-bottom:none}
+.modal-field-label{color:var(--sub);min-width:80px;flex-shrink:0}
+.modal-field-value{color:var(--text);word-break:break-all}
+.modal-actions{display:flex;gap:8px;margin-top:16px}
+.modal-map-link{display:inline-block;margin-top:8px;color:var(--primary);font-size:13px;text-decoration:none}
+.success-overlay{position:fixed;inset:0;background:rgba(255,255,255,.95);z-index:500;display:none;align-items:center;justify-content:center;flex-direction:column}
+.success-overlay.show{display:flex}
+.success-circle{width:80px;height:80px;border-radius:50%;background:var(--ok);display:flex;align-items:center;justify-content:center;margin-bottom:16px;animation:pop .3s ease}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
+.success-circle svg{width:40px;height:40px;color:#fff}
+.success-text{font-size:18px;font-weight:600;color:var(--ok)}
+.success-text .pt{display:block;font-size:14px;font-weight:400;opacity:.8}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+<h1>BD Field Collector <small>Coletor de Campo BD</small></h1>
+<span class="sync-badge pending" id="syncBadge">Not synced / Não sincronizado</span>
+</header>
+<section class="tab active" id="tab-collect">
+<div class="gps-box">
+<div class="gps-status loading" id="gpsStatus"><span class="spinner"></span> Getting location / Obtendo localiza&ccedil;&atilde;o...</div>
+<div id="gpsInfo" style="display:none">
+<div class="gps-row"><span class="gps-label">Latitude</span><span class="gps-value" id="gpsLat">-</span></div>
+<div class="gps-row"><span class="gps-label">Longitude</span><span class="gps-value" id="gpsLng">-</span></div>
+<div class="gps-row"><span class="gps-label">Accuracy</span><span class="gps-value" id="gpsAcc">-</span></div>
+<div class="gps-row"><span class="gps-label">Address / Endere&ccedil;o</span><span class="gps-value" id="gpsAddr" style="font-family:inherit">-</span></div>
+<div id="gpsManualEdit" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)">
+<div class="gps-row"><span class="gps-label">Lat (manual)</span><input class="gps-edit-input" id="manualLat" type="number" step="0.000001" placeholder="-23.561414"></div>
+<div class="gps-row"><span class="gps-label">Lng (manual)</span><input class="gps-edit-input" id="manualLng" type="number" step="0.000001" placeholder="-46.655881"></div>
+<button class="btn btn-outline" style="margin-top:6px;padding:8px;font-size:13px" id="btnApplyManual">Apply / Aplicar</button>
+</div>
+</div>
+<div class="gps-btn-row">
+<button class="btn btn-outline" style="padding:8px;font-size:13px" id="btnRefreshGps">Re-locate / Re-localizar</button>
+<button class="btn btn-outline" style="padding:8px;font-size:13px" id="btnManualGps">Edit manually / Editar manual</button>
+</div>
+</div>
+<div class="form-group">
+<label class="form-label">Merchant Name <span class="req">*</span><span class="pt">Nome do Merchante</span></label>
+<input class="form-input" id="fName" placeholder="Enter merchant name / Digite o nome" required>
+</div>
+<div class="form-group">
+<label class="form-label">Merchant Type<span class="pt">Tipo de Merchante</span></label>
+<select class="form-select" id="fType">
+<option value="">Select / Selecionar</option>
+<option value="KA">KA</option>
+<option value="CKA">CKA</option>
+<option value="SME-A">SME-A</option>
+<option value="SME-B">SME-B</option>
+<option value="Long Tail">Long Tail</option>
+</select>
+</div>
+<div class="form-group">
+<label class="form-label">City<span class="pt">Cidade</span></label>
+<input class="form-input" id="fCity" placeholder="Auto or manual / Autom&aacute;tico ou manual">
+</div>
+<div class="form-group">
+<label class="form-label">Contact<span class="pt">Contato</span></label>
+<input class="form-input" id="fContact" placeholder="Phone / WhatsApp / Telefone">
+</div>
+<div class="form-group">
+<label class="form-label">Notes<span class="pt">Observa&ccedil;&otilde;es</span></label>
+<textarea class="form-textarea" id="fNotes" placeholder="Additional info / Informa&ccedil;&otilde;es adicionais..."></textarea>
+</div>
+<div class="photo-section">
+<label class="form-label">Photos<span class="pt">Fotos</span></label>
+<div class="photo-grid" id="photoGrid">
+<div class="photo-add" id="btnAddPhoto">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+<span class="photo-count" id="photoCount">Add / Adicionar</span>
+</div>
+</div>
+</div>
+<button class="btn btn-primary" id="btnSubmit">Submit / Enviar</button>
+</section>
+<section class="tab" id="tab-records">
+<div class="stats-row" id="statsRow"></div>
+<input class="search-box" id="searchBox" placeholder="Search merchant/city/address / Buscar...">
+<div id="recordList"></div>
+</section>
+<section class="tab" id="tab-map">
+<div id="map"></div>
+<div class="map-offline" id="mapOffline" style="display:none"><p>Map requires internet / Mapa requer internet</p></div>
+</section>
+<section class="tab" id="tab-settings">
+<div class="setting-group">
+<div class="setting-item">
+<div class="setting-label">BD Name<span class="pt">Nome do BD</span></div>
+<div class="setting-desc">Used to tag each submission<span class="pt">Usado para marcar cada registro</span></div>
+<input class="setting-input" id="setBdName" placeholder="Enter your name / Digite seu nome">
+</div>
+<div class="setting-item">
+<div class="setting-label">Sync URL (Google Sheet)<span class="pt">URL de sincroniza&ccedil;&atilde;o</span></div>
+<div class="setting-desc">Paste Google Apps Script URL<span class="pt">Cole a URL do Google Apps Script</span></div>
+<input class="setting-input" id="setSyncUrl" placeholder="https://script.google.com/...">
+<button class="btn btn-outline" style="margin-top:8px;padding:8px;font-size:13px" id="btnSyncNow">Sync now / Sincronizar agora</button>
+</div>
+</div>
+<div class="setting-group">
+<div class="setting-item">
+<div class="setting-label">Data Export<span class="pt">Exporta&ccedil;&atilde;o de dados</span></div>
+<div class="setting-desc">Export all records as CSV or JSON<span class="pt">Exportar todos os registros</span></div>
+<div class="btn-row" style="margin-top:8px">
+<button class="btn btn-outline" id="btnExportCsv" style="padding:10px;font-size:13px">Export CSV</button>
+<button class="btn btn-outline" id="btnExportJson" style="padding:10px;font-size:13px">Export JSON</button>
+</div>
+</div>
+<div class="setting-item">
+<div class="setting-label">Clear Data<span class="pt">Limpar dados</span></div>
+<div class="setting-desc">Delete all local records (irreversible)<span class="pt">Apagar todos os registros locais</span></div>
+<button class="btn btn-danger" id="btnClear" style="margin-top:8px;padding:10px;font-size:13px">Clear all / Limpar tudo</button>
+</div>
+</div>
+<div class="setting-group">
+<div class="setting-item" style="text-align:center">
+<div class="setting-label">BD Field Collector v2.0</div>
+<div class="setting-desc">Offline-first &middot; Auto GPS &middot; Photo Capture<span class="pt">Offline &middot; GPS autom&aacute;tico &middot; Fotos</span></div>
+</div>
+</div>
+</section>
+<nav class="bottom-nav">
+<div class="nav-item active" data-tab="collect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Collect</span></div>
+<div class="nav-item" data-tab="records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Records</span></div>
+<div class="nav-item" data-tab="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-5.5-2V4L9 6m0 14l6-2m-6 2V6m6 12l5.5 2V6L15 4m0 14V4"/></svg><span>Map</span></div>
+<div class="nav-item" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span>Settings</span></div>
+</nav>
+</div>
+<div id="toast"></div>
+<div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalContent"></div></div>
+<div class="success-overlay" id="successOverlay">
+<div class="success-circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></div>
+<div class="success-text">Submitted!<span class="pt">Enviado!</span></div>
+</div>
+<input type="file" id="fileInput" accept="image/*" capture="environment" multiple style="display:none">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DB_NAME='bd_scanner',DB_VER=1,STORE='submissions';
+const PHOTO_MAX_W=1280,PHOTO_Q=0.8,MAX_PHOTOS=5;
+const TYPE_COLORS={'KA':'#ea4335','CKA':'#ff9800','SME-A':'#1a73e8','SME-B':'#34a853','Long Tail':'#9aa0a6'};
+let state={tab:'collect',gps:null,address:null,city:'',photos:[],bdName:'',syncUrl:'',records:[],map:null,markers:[],manualMode:false};
+
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,DB_VER);r.onupgradeneeded=e=>{const db=e.target.result;if(!db.objectStoreNames.contains(STORE)){db.createObjectStore(STORE,{keyPath:'id'})}};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function dbAdd(d){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).add(d);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+async function dbGetAll(){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readonly');const r=tx.objectStore(STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error)})}
+async function dbUpdate(d){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(d);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+async function dbDelete(id){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+async function dbClear(){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).clear();tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
+
+function getGPS(){return new Promise((res,rej)=>{if(!navigator.geolocation){rej(new Error('Device does not support GPS / Dispositivo sem GPS'));return}navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),e=>rej(e),{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
+async function reverseGeocode(lat,lng){try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng+'&zoom=18&addressdetails=1',{headers:{'Accept-Language':'pt-BR,en'}});const d=await r.json();return d.display_name||null}catch(e){return null}}
+
+function compressImg(file){return new Promise(res=>{const reader=new FileReader();reader.onload=e=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');let w=img.width,h=img.height;if(w>PHOTO_MAX_W){h=Math.round(h*PHOTO_MAX_W/w);w=PHOTO_MAX_W}c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);res(c.toDataURL('image/jpeg',PHOTO_Q))};img.src=e.target.result};reader.readAsDataURL(file)})}
+async function handleFiles(files){for(const f of files){if(state.photos.length>=MAX_PHOTOS)break;const c=await compressImg(f);state.photos.push(c)}renderPhotos()}
+function renderPhotos(){const g=document.getElementById('photoGrid');g.innerHTML='';state.photos.forEach((p,i)=>{const d=document.createElement('div');d.className='photo-item';d.innerHTML='<img src="'+p+'"><button class="photo-del" onclick="rmPhoto('+i+')">&times;</button>';g.appendChild(d)});if(state.photos.length<MAX_PHOTOS){const a=document.createElement('div');a.className='photo-add';a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg><span class="photo-count">'+state.photos.length+'/'+MAX_PHOTOS+'</span>';a.onclick=()=>document.getElementById('fileInput').click();g.appendChild(a)}}
+function rmPhoto(i){state.photos.splice(i,1);renderPhotos()}
+
+function loadSettings(){state.bdName=localStorage.getItem('bdName')||'';state.syncUrl=localStorage.getItem('syncUrl')||'';document.getElementById('setBdName').value=state.bdName;document.getElementById('setSyncUrl').value=state.syncUrl}
+function saveSettings(){state.bdName=document.getElementById('setBdName').value.trim();state.syncUrl=document.getElementById('setSyncUrl').value.trim();localStorage.setItem('bdName',state.bdName);localStorage.setItem('syncUrl',state.syncUrl);toast('Settings saved / Configura&ccedil;&otilde;es salvas','success')}
+
+async function syncAll(){if(!state.syncUrl){toast('Configure sync URL in Settings / Configure a URL em Ajustes','error');return}const pending=state.records.filter(r=>!r.synced);if(!pending.length){toast('All records synced / Tudo sincronizado','info');return}toast('Syncing '+pending.length+'...','info');let ok=0;for(const r of pending){try{await fetch(state.syncUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(r)});r.synced=true;r.syncedAt=new Date().toISOString();await dbUpdate(r);ok++}catch(e){console.error('sync err',e)}}await loadRecords();updateSyncBadge();toast('Synced '+ok+'/'+pending.length,'success')}
+function updateSyncBadge(){const p=state.records.filter(r=>!r.synced).length;const b=document.getElementById('syncBadge');if(p===0){b.textContent='Synced / Sincronizado';b.className='sync-badge synced'}else{b.textContent=p+' pending / pendente';b.className='sync-badge pending'}}
+
+function exportCSV(){if(!state.records.length){toast('No data / Sem dados','error');return}const h=['ID','Timestamp','BD','Merchant Name','Type','City','Contact','Lat','Lng','Accuracy','Address','Notes','Photos','Sync Status'];const rows=state.records.map(r=>[r.id,r.timestamp,r.bdName,r.merchantName,r.merchantType,r.city,r.contact,r.gpsLat,r.gpsLng,r.gpsAcc,r.address,r.notes,r.photos?r.photos.length:0,r.synced?'synced':'pending']);const csv=[h,...rows].map(r=>r.map(c=>'"'+String(c||'').replace(/"/g,'""')+'"').join(',')).join('\n');dl(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),'bd_records.csv');toast('CSV exported / Exportado','success')}
+function exportJSON(){if(!state.records.length){toast('No data / Sem dados','error');return}const d=state.records.map(r=>{const c={...r};c.photos='['+(r.photos?r.photos.length:0)+' photos]';return c});dl(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}),'bd_records.json');toast('JSON exported / Exportado','success')}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+
+function toast(msg,type){type=type||'info';const t=document.getElementById('toast');t.textContent=msg;t.className=type+' show';setTimeout(()=>t.classList.remove('show'),2500)}
+function switchTab(tab){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.getElementById('tab-'+tab).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));document.querySelector('.nav-item[data-tab="'+tab+'"]').classList.add('active');state.tab=tab;if(tab==='records')renderRecords();if(tab==='map')setTimeout(renderMap,100)}
+async function loadRecords(){state.records=await dbGetAll();state.records.sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp));updateSyncBadge()}
+
+function renderRecords(){const list=document.getElementById('recordList');const search=document.getElementById('searchBox').value.toLowerCase();const stats=document.getElementById('statsRow');const total=state.records.length;const synced=state.records.filter(r=>r.synced).length;stats.innerHTML='<div class="stat-card"><div class="stat-num">'+total+'</div><div class="stat-label">Total<span class="pt">Total</span></div></div><div class="stat-card"><div class="stat-num" style="color:var(--ok)">'+synced+'</div><div class="stat-label">Synced<span class="pt">Sincronizado</span></div></div><div class="stat-card"><div class="stat-num" style="color:var(--warn)">'+(total-synced)+'</div><div class="stat-label">Pending<span class="pt">Pendente</span></div></div>';const filtered=state.records.filter(r=>{if(!search)return true;return[r.merchantName,r.city,r.address,r.bdName,r.merchantType].some(v=>(v||'').toLowerCase().includes(search))});if(!filtered.length){list.innerHTML='<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:48px;height:48px;margin-bottom:12px;opacity:.3"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><p>No records / Sem registros</p></div>';return}list.innerHTML=filtered.map(r=>'<div class="record-card" onclick="showDetail(\''+r.id+'\')"><div class="record-top">'+(r.photos&&r.photos.length?'<img class="record-photo" src="'+r.photos[0]+'">':'<div class="record-no-photo">No photo<br>Sem foto</div>')+'<div class="record-info"><div class="record-name">'+(r.merchantName||'Unnamed')+'</div><div class="record-meta">'+(r.city||'')+' '+(r.city?'&middot;':'')+(r.address||'No address')+'<br>'+(r.timestamp?new Date(r.timestamp).toLocaleString('pt-BR'):'')+'</div></div></div><div class="record-bottom"><span class="record-type">'+(r.merchantType||'Uncategorized')+'</span><span class="record-sync '+(r.synced?'synced':'pending')+'">'+(r.synced?'&#10003; Synced':'&#9203; Pending')+'</span></div></div>').join('')}
+
+function showDetail(id){const r=state.records.find(x=>x.id===id);if(!r)return;const m=document.getElementById('modalContent');const ml=r.gpsLat?'https://www.google.com/maps?q='+r.gpsLat+','+r.gpsLng:'#';m.innerHTML=(r.photos&&r.photos.length?'<img class="modal-img" src="'+r.photos[0]+'">':'')+'<div class="modal-body"><div class="modal-title">'+(r.merchantName||'Unnamed')+'</div><div class="modal-field"><span class="modal-field-label">Type / Tipo</span><span class="modal-field-value">'+(r.merchantType||'-')+'</span></div><div class="modal-field"><span class="modal-field-label">City / Cidade</span><span class="modal-field-value">'+(r.city||'-')+'</span></div><div class="modal-field"><span class="modal-field-label">Contact / Contato</span><span class="modal-field-value">'+(r.contact||'-')+'</span></div><div class="modal-field"><span class="modal-field-label">GPS</span><span class="modal-field-value">'+(r.gpsLat?r.gpsLat.toFixed(6)+', '+r.gpsLng.toFixed(6):'-')+(ml!='#'?'<br><a class="modal-map-link" href="'+ml+'" target="_blank">View on Google Maps &rarr;</a>':'')+'</span></div><div class="modal-field"><span class="modal-field-label">Address / Endere&ccedil;o</span><span class="modal-field-value">'+(r.address||'-')+'</span></div><div class="modal-field"><span class="modal-field-label">Notes / Obs.</span><span class="modal-field-value">'+(r.notes||'-')+'</span></div><div class="modal-field"><span class="modal-field-label">BD</span><span class="modal-field-value">'+(r.bdName||'-')+'</span></div><div class="modal-field"><span class="modal-field-label">Time / Hora</span><span class="modal-field-value">'+(r.timestamp?new Date(r.timestamp).toLocaleString('pt-BR'):'-')+'</span></div><div class="modal-field"><span class="modal-field-label">Photos / Fotos</span><span class="modal-field-value">'+(r.photos?r.photos.length:0)+'</span></div><div class="modal-actions"><button class="btn btn-danger" onclick="deleteRecord(\''+r.id+'\')">Delete / Excluir</button><button class="btn btn-outline" onclick="closeModal()">Close / Fechar</button></div></div>';document.getElementById('modalOverlay').classList.add('show')}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('show')}
+async function deleteRecord(id){if(!confirm('Delete this record? / Excluir este registro?'))return;await dbDelete(id);await loadRecords();renderRecords();closeModal();toast('Deleted / Exclu&iacute;do','success')}
+
+function renderMap(){if(typeof L==='undefined'){document.getElementById('mapOffline').style.display='block';document.getElementById('map').style.display='none';return}document.getElementById('mapOffline').style.display='none';document.getElementById('map').style.display='block';if(!state.map){state.map=L.map('map').setView([0,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(state.map)}state.markers.forEach(m=>state.map.removeLayer(m));state.markers=[];const pts=state.records.filter(r=>r.gpsLat);if(!pts.length){state.map.setView([0,0],2);return}pts.forEach(r=>{const c=TYPE_COLORS[r.merchantType]||'#9aa0a6';const icon=L.divIcon({html:'<div style="width:14px;height:14px;border-radius:50%;background:'+c+';border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)"></div>',className:'',iconSize:[14,14],iconAnchor:[7,7]});const m=L.marker([r.gpsLat,r.gpsLng],{icon:icon}).addTo(state.map);m.bindPopup('<b>'+(r.merchantName||'Unnamed')+'</b><br>'+(r.merchantType||'')+'<br>'+(r.city||'')+'<br>'+(r.address||''));state.markers.push(m)});if(state.markers.length){const g=L.featureGroup(state.markers);state.map.fitBounds(g.getBounds(),{padding:[40,40]})}}
+
+async function submitForm(){const name=document.getElementById('fName').value.trim();if(!name){toast('Enter merchant name / Digite o nome','error');return}if(!state.gps){toast('Getting location, please wait... / Obtendo local...','info');initGPS();return}const rec={id:crypto.randomUUID?crypto.randomUUID():Date.now().toString()+Math.random().toString(36).slice(2),timestamp:new Date().toISOString(),bdName:state.bdName,merchantName:name,merchantType:document.getElementById('fType').value,city:document.getElementById('fCity').value.trim()||state.city||'',contact:document.getElementById('fContact').value.trim(),gpsLat:state.gps.lat,gpsLng:state.gps.lng,gpsAcc:state.gps.acc,address:state.address||'',notes:document.getElementById('fNotes').value.trim(),photos:state.photos,synced:false,syncedAt:null};await dbAdd(rec);await loadRecords();if(state.syncUrl){syncAll()}document.getElementById('successOverlay').classList.add('show');setTimeout(()=>{document.getElementById('successOverlay').classList.remove('show');resetForm();switchTab('records')},1200)}
+
+function resetForm(){document.getElementById('fName').value='';document.getElementById('fType').value='';document.getElementById('fCity').value='';document.getElementById('fContact').value='';document.getElementById('fNotes').value='';state.photos=[];renderPhotos();state.manualMode=false;document.getElementById('gpsManualEdit').style.display='none';initGPS()}
+
+async function initGPS(){const st=document.getElementById('gpsStatus');const info=document.getElementById('gpsInfo');st.className='gps-status loading';st.innerHTML='<span class="spinner"></span> Getting location / Obtendo local...';info.style.display='none';try{const gps=await getGPS();state.gps=gps;st.className='gps-status success';st.innerHTML='&#10003; Location found / Localiza&ccedil;&atilde;o obtida';document.getElementById('gpsLat').textContent=gps.lat.toFixed(6);document.getElementById('gpsLng').textContent=gps.lng.toFixed(6);document.getElementById('gpsAcc').textContent=Math.round(gps.acc)+'m';info.style.display='block';const addr=await reverseGeocode(gps.lat,gps.lng);if(addr){state.address=addr;document.getElementById('gpsAddr').textContent=addr;const parts=addr.split(',');const city=parts[parts.length-2]?parts[parts.length-2].trim():'';state.city=city;if(city&&!document.getElementById('fCity').value){document.getElementById('fCity').value=city}}else{state.address='Geocoding failed / Geocoding falhou';document.getElementById('gpsAddr').textContent='Geocoding failed (coordinates saved)'}}catch(e){st.className='gps-status error';st.innerHTML='&#10007; Failed: '+(e.message||'Check GPS permission / Verifique permiss&atilde;o');state.gps=null;info.style.display='block';document.getElementById('gpsLat').textContent='-';document.getElementById('gpsLng').textContent='-';document.getElementById('gpsAcc').textContent='-';document.getElementById('gpsAddr').textContent='-'}}
+
+function toggleManualGps(){const edit=document.getElementById('gpsManualEdit');state.manualMode=!state.manualMode;if(state.manualMode){edit.style.display='block';if(state.gps){document.getElementById('manualLat').value=state.gps.lat.toFixed(6);document.getElementById('manualLng').value=state.gps.lng.toFixed(6)}const st=document.getElementById('gpsStatus');st.className='gps-status manual';st.innerHTML='&#9998; Manual edit mode / Edi&ccedil;&atilde;o manual';document.getElementById('gpsInfo').style.display='block'}else{edit.style.display='none';if(!state.gps){document.getElementById('gpsInfo').style.display='none'}}}
+
+function applyManualGps(){const lat=parseFloat(document.getElementById('manualLat').value);const lng=parseFloat(document.getElementById('manualLng').value);if(isNaN(lat)||isNaN(lng)||lat<-90||lat>90||lng<-180||lng>180){toast('Invalid coordinates / Coordenadas inv&aacute;lidas','error');return}state.gps={lat:lat,lng:lng,acc:0};const st=document.getElementById('gpsStatus');st.className='gps-status manual';st.innerHTML='&#9998; Manual location / Local manual';document.getElementById('gpsLat').textContent=lat.toFixed(6);document.getElementById('gpsLng').textContent=lng.toFixed(6);document.getElementById('gpsAcc').textContent='manual';reverseGeocode(lat,lng).then(addr=>{if(addr){state.address=addr;document.getElementById('gpsAddr').textContent=addr;const parts=addr.split(',');const city=parts[parts.length-2]?parts[parts.length-2].trim():'';state.city=city;if(city&&!document.getElementById('fCity').value){document.getElementById('fCity').value=city}}else{state.address='Geocoding failed';document.getElementById('gpsAddr').textContent='Geocoding failed'}});toast('Location updated / Local atualizado','success')}
+
+document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click',()=>switchTab(n.dataset.tab)));
+document.getElementById('btnAddPhoto').addEventListener('click',()=>document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change',e=>{handleFiles(e.target.files);e.target.value=''});
+document.getElementById('btnSubmit').addEventListener('click',submitForm);
+document.getElementById('btnRefreshGps').addEventListener('click',initGPS);
+document.getElementById('btnManualGps').addEventListener('click',toggleManualGps);
+document.getElementById('btnApplyManual').addEventListener('click',applyManualGps);
+document.getElementById('searchBox').addEventListener('input',renderRecords);
+document.getElementById('modalOverlay').addEventListener('click',e=>{if(e.target.id==='modalOverlay')closeModal()});
+document.getElementById('setBdName').addEventListener('blur',saveSettings);
+document.getElementById('setSyncUrl').addEventListener('blur',saveSettings);
+document.getElementById('btnSyncNow').addEventListener('click',syncAll);
+document.getElementById('btnExportCsv').addEventListener('click',exportCSV);
+document.getElementById('btnExportJson').addEventListener('click',exportJSON);
+document.getElementById('btnClear').addEventListener('click',async()=>{if(!confirm('Delete ALL data? This cannot be undone. / Apagar TODOS os dados? N&atilde;o pode ser desfeito.'))return;await dbClear();await loadRecords();renderRecords();toast('Cleared / Limpo','success')});
+
+async function init(){loadSettings();await loadRecords();initGPS();renderPhotos()}
+init();
+</script>
+</body>
+</html>
